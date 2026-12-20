@@ -1,5 +1,5 @@
-version: '3.8'
-
+# Local development stack: Postgres + Django + React dev server.
+# Uploaded files are stored on local disk (backend/media), not S3.
 services:
   db:
     image: postgres:15
@@ -11,11 +11,19 @@ services:
       - POSTGRES_PASSWORD=postgres
     ports:
       - "5432:5432"
+    healthcheck:
+      # Wait until Postgres accepts connections before starting Django,
+      # otherwise the first migrate can fail with "connection refused".
+      test: ["CMD-SHELL", "pg_isready -U postgres -d fatture"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
 
   backend:
-    build: 
+    build:
       context: ./backend
       dockerfile: Dockerfile
+    # Entrypoint (backend/docker-entrypoint.sh) runs migrations + seed first.
     command: python manage.py runserver 0.0.0.0:8000
     volumes:
       - ./backend:/app
@@ -23,13 +31,13 @@ services:
       - "8000:8000"
     environment:
       - DEBUG=True
+      - USE_LOCAL_STORAGE=true
+      - SEED_DEMO=true
       - DATABASE_URL=postgres://postgres:postgres@db:5432/fatture
-      - SECRET_KEY=your-secret-key
-      - AWS_ACCESS_KEY_ID=your-aws-key
-      - AWS_SECRET_ACCESS_KEY=your-aws-secret
-      - AWS_STORAGE_BUCKET_NAME=your-bucket-name
+      - SECRET_KEY=dev-only-not-a-secret
     depends_on:
-      - db
+      db:
+        condition: service_healthy
 
   frontend:
     build:
@@ -44,8 +52,10 @@ services:
       - REACT_APP_API_URL=http://localhost:8000/api
       - REACT_APP_WS_URL=ws://localhost:8000/ws
       - API_PROXY_TARGET=http://backend:8000
+      # File-change events don't cross a Windows/macOS bind mount; poll instead.
+      - WATCHPACK_POLLING=true
     depends_on:
       - backend
 
 volumes:
-  postgres_data: 
+  postgres_data:
