@@ -102,8 +102,10 @@ docker compose up --build
 ```
 
 This starts PostgreSQL, applies the migrations, creates the demo data and starts both
-servers. Wait for `Compiled successfully!` from the frontend, then open
-http://localhost:3000. Run the backend tests in the container with
+servers. Wait for the frontend's `webpack compiled` line, then open
+http://localhost:3000. (On the first start webpack may add a warning that `bundle.js` is
+"written outside of output.path". It comes from Create React App's dev config, not from this
+code, and is harmless; `npm run build` is warning-free.) Run the backend tests in the container with
 `docker compose exec backend pytest`.
 
 ### Option B: without Docker (Python 3.12 and Node 22)
@@ -132,7 +134,8 @@ npm ci
 npm start
 ```
 
-Open http://localhost:3000. The dev server forwards `/api` and `/media` to port 8000.
+When the terminal shows `webpack compiled`, open http://localhost:3000 (the same harmless
+first-start warning may appear). The dev server forwards `/api` and `/media` to port 8000.
 
 ### Tests, lint and API docs
 
