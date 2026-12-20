@@ -19,7 +19,7 @@ looking less extreme. With two outliers it gets worse ("masking"). A test reprod
 ```
 amounts = 100, 102, 98, 101, 99, 103, 97, 100, 1000, 1000
 classical z of 1000 ≈ 1.9   → missed by a "z > 3" rule
-robust z of 1000   ≈ 404   → flagged
+robust z of 1000   ≈ 179   → flagged   (σ = 5.03: here the 5 % floor applies, see Edge cases)
 ```
 
 The **median** and the **median absolute deviation (MAD)** both have a 50% breakdown point.
