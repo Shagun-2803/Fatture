@@ -5,8 +5,10 @@ from django.db.models import Count, Sum, Q
 from django.utils import timezone
 from datetime import timedelta
 from core.anomaly import IQR_K, MIN_RELATIVE_SPREAD, MIN_SAMPLES, Z_THRESHOLD
+from core.forecast import MIN_TRAIN
 
 from .anomalies import find_anomalies
+from .forecasting import build_forecasts
 from .models import Invoice, InvoiceComment
 from .serializers import (
     InvoiceSerializer, InvoiceCreateSerializer,
@@ -92,6 +94,44 @@ class InvoiceViewSet(viewsets.ModelViewSet):
                 'flag_if_score_at_least': 1.0,
             },
             **find_anomalies(invoices),
+        })
+
+    @action(detail=False, methods=['get'])
+    def forecast(self, request):
+        """GET /api/invoices/forecast/ - next months' revenue and expenses.
+
+        One entry per visible client. Optional ?client=<id>, ?months=1..12
+        (default 3). Uses get_queryset(), so scoping matches the invoice list.
+        """
+        invoices = self.get_queryset()
+
+        client = request.query_params.get('client')
+        if client is not None:
+            if not client.isdigit():
+                return Response({"client": ["Must be a numeric user id."]}, status=status.HTTP_400_BAD_REQUEST)
+            invoices = invoices.filter(client_id=int(client))
+
+        months = request.query_params.get('months', '3')
+        if not months.isdigit() or not 1 <= int(months) <= 12:
+            return Response({"months": ["Must be a whole number from 1 to 12."]}, status=status.HTTP_400_BAD_REQUEST)
+
+        exclude = request.query_params.get('exclude_outliers', 'true').lower()
+        if exclude not in ('true', 'false'):
+            return Response({"exclude_outliers": ["Must be 'true' or 'false'."]}, status=status.HTTP_400_BAD_REQUEST)
+
+        today = timezone.localdate()
+        return Response({
+            'as_of': today,
+            'horizon_months': int(months),
+            'exclude_outliers': exclude == 'true',
+            'method': {
+                'model': 'least-squares linear trend on monthly totals',
+                'baseline': 'naive (next month = last complete month)',
+                'interval': 'approximate 95% prediction interval',
+                'backtest': f'rolling origin, first fit uses {MIN_TRAIN} months',
+                'outliers': 'invoices with anomaly score >= 2 are excluded unless exclude_outliers=false',
+            },
+            'clients': build_forecasts(invoices, today, horizon=int(months), exclude_outliers=exclude == 'true'),
         })
 
     @action(detail=False, methods=['get'])

@@ -21,6 +21,7 @@ import { Bar } from 'react-chartjs-2';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
 import AnomalyPanel from '../components/AnomalyPanel';
+import ForecastPanel from '../components/ForecastPanel';
 
 ChartJS.register(
   CategoryScale,
@@ -153,6 +154,10 @@ const Dashboard = () => {
               </Box>
             </CardContent>
           </Card>
+        </Grid>
+
+        <Grid item xs={12}>
+          <ForecastPanel />
         </Grid>
 
         <Grid item xs={12}>
