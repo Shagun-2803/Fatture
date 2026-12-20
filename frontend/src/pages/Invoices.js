@@ -2,8 +2,6 @@ import React, { useState, useEffect } from 'react';
 import {
   Box,
   Button,
-  Card,
-  CardContent,
   Typography,
   Table,
   TableBody,
@@ -31,7 +29,7 @@ import {
   Edit as EditIcon,
   Delete as DeleteIcon,
   Visibility as VisibilityIcon,
-  Comment as CommentIcon,
+  UploadFile as UploadFileIcon,
 } from '@mui/icons-material';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
@@ -40,7 +38,7 @@ import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
 import { buildInvoicePayload } from '../utils/invoiceForm';
 
-const InvoiceDialog = ({ open, onClose, onSubmit, initialData }) => {
+const InvoiceDialog = ({ open, onClose, onSubmit, initialData, clients }) => {
   const [formData, setFormData] = useState({
     invoice_type: 'expense',
     amount: '',
@@ -48,7 +46,11 @@ const InvoiceDialog = ({ open, onClose, onSubmit, initialData }) => {
     description: '',
     supplier_name: '',
     customer_name: '',
+    client: '',
   });
+  // The uploaded file lives outside formData: it is a File object, not text.
+  const [file, setFile] = useState(null);
+  const isEdit = Boolean(initialData);
 
   useEffect(() => {
     if (initialData) {
@@ -69,7 +71,7 @@ const InvoiceDialog = ({ open, onClose, onSubmit, initialData }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    onSubmit(formData);
+    onSubmit(formData, file);
   };
 
   return (
@@ -79,6 +81,36 @@ const InvoiceDialog = ({ open, onClose, onSubmit, initialData }) => {
       </DialogTitle>
       <form onSubmit={handleSubmit}>
         <DialogContent>
+          {!isEdit && clients && (
+            <FormControl fullWidth margin="normal" required>
+              <InputLabel>Client</InputLabel>
+              <Select
+                name="client"
+                value={formData.client}
+                label="Client"
+                onChange={handleChange}
+              >
+                {clients.map((c) => (
+                  <MenuItem key={c.id} value={c.id}>
+                    {c.company_name || `${c.first_name} ${c.last_name}`.trim() || c.username}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          )}
+          {!isEdit && (
+            <Box sx={{ mt: 2 }}>
+              <Button variant="outlined" component="label" startIcon={<UploadFileIcon />}>
+                {file ? file.name : 'Choose invoice file'}
+                <input
+                  hidden
+                  type="file"
+                  accept=".pdf,.jpg,.jpeg,.png,.xml"
+                  onChange={(e) => setFile(e.target.files[0] || null)}
+                />
+              </Button>
+            </Box>
+          )}
           <FormControl fullWidth margin="normal">
             <InputLabel>Type</InputLabel>
             <Select
@@ -147,7 +179,7 @@ const InvoiceDialog = ({ open, onClose, onSubmit, initialData }) => {
         </DialogContent>
         <DialogActions>
           <Button onClick={onClose}>Cancel</Button>
-          <Button type="submit" variant="contained">
+          <Button type="submit" variant="contained" disabled={!isEdit && !file}>
             {initialData ? 'Update' : 'Add'}
           </Button>
         </DialogActions>
@@ -162,11 +194,23 @@ const Invoices = () => {
   const [error, setError] = useState(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState(null);
+  const [clients, setClients] = useState(null);
   const { user } = useAuth();
+  const isAccountant = user?.role === 'accountant';
 
   useEffect(() => {
     fetchInvoices();
   }, []);
+
+  // Accountants upload on behalf of a client, so they need the list of their
+  // clients (GET /api/users/ returns only users they are linked to).
+  useEffect(() => {
+    if (!isAccountant) return;
+    axios
+      .get('/api/users/')
+      .then((res) => setClients(res.data.results.filter((u) => u.role === 'client')))
+      .catch(() => setClients([]));
+  }, [isAccountant]);
 
   const fetchInvoices = async () => {
     try {
@@ -200,12 +244,16 @@ const Invoices = () => {
     }
   };
 
-  const handleSubmitInvoice = async (formData) => {
+  const handleSubmitInvoice = async (formData, file) => {
     try {
       if (selectedInvoice) {
-        await axios.put(`/api/invoices/${selectedInvoice.id}/`, formData);
+        // Only description and status are editable after upload.
+        await axios.patch(`/api/invoices/${selectedInvoice.id}/`, {
+          description: formData.description,
+          status: formData.status,
+        });
       } else {
-        await axios.post('/api/invoices/', buildInvoicePayload(formData));
+        await axios.post('/api/invoices/', buildInvoicePayload(formData, file));
       }
       setDialogOpen(false);
       fetchInvoices();
@@ -311,6 +359,7 @@ const Invoices = () => {
         onClose={() => setDialogOpen(false)}
         onSubmit={handleSubmitInvoice}
         initialData={selectedInvoice}
+        clients={isAccountant ? clients || [] : null}
       />
     </Box>
   );
