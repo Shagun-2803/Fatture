@@ -20,6 +20,7 @@ import {
 import { Bar } from 'react-chartjs-2';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
+import AnomalyPanel from '../components/AnomalyPanel';
 
 ChartJS.register(
   CategoryScale,
@@ -152,6 +153,10 @@ const Dashboard = () => {
               </Box>
             </CardContent>
           </Card>
+        </Grid>
+
+        <Grid item xs={12}>
+          <AnomalyPanel showClient={user?.role === 'accountant'} />
         </Grid>
       </Grid>
     </Box>

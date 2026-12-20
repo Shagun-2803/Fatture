@@ -4,6 +4,9 @@ from rest_framework.response import Response
 from django.db.models import Count, Sum, Q
 from django.utils import timezone
 from datetime import timedelta
+from core.anomaly import IQR_K, MIN_RELATIVE_SPREAD, MIN_SAMPLES, Z_THRESHOLD
+
+from .anomalies import find_anomalies
 from .models import Invoice, InvoiceComment
 from .serializers import (
     InvoiceSerializer, InvoiceCreateSerializer,
@@ -57,6 +60,39 @@ class InvoiceViewSet(viewsets.ModelViewSet):
             serializer.save(invoice=invoice, author=request.user)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=False, methods=['get'])
+    def anomalies(self, request):
+        """GET /api/invoices/anomalies/ - unusual invoice amounts per client.
+
+        Optional filters: ?client=<id> (accountants), ?type=expense|revenue.
+        Uses get_queryset(), so a user only ever sees anomalies among the
+        invoices they are already allowed to see.
+        """
+        invoices = self.get_queryset()
+
+        client = request.query_params.get('client')
+        if client is not None:
+            if not client.isdigit():
+                return Response({"client": ["Must be a numeric user id."]}, status=status.HTTP_400_BAD_REQUEST)
+            invoices = invoices.filter(client_id=int(client))
+
+        invoice_type = request.query_params.get('type')
+        if invoice_type is not None:
+            if invoice_type not in dict(Invoice.INVOICE_TYPES):
+                return Response({"type": ["Must be 'expense' or 'revenue'."]}, status=status.HTTP_400_BAD_REQUEST)
+            invoices = invoices.filter(invoice_type=invoice_type)
+
+        return Response({
+            'method': {
+                'robust_z_threshold': Z_THRESHOLD,
+                'iqr_k': IQR_K,
+                'min_samples': MIN_SAMPLES,
+                'min_relative_spread': MIN_RELATIVE_SPREAD,
+                'flag_if_score_at_least': 1.0,
+            },
+            **find_anomalies(invoices),
+        })
 
     @action(detail=False, methods=['get'])
     def summary(self, request):

@@ -9,8 +9,10 @@ services:
       - POSTGRES_DB=fatture
       - POSTGRES_USER=postgres
       - POSTGRES_PASSWORD=postgres
-    ports:
-      - "5432:5432"
+    # No "ports:" on purpose. The backend reaches Postgres as db:5432 on
+    # Docker's internal network; publishing 5432 on the host would clash with
+    # a locally installed PostgreSQL ("port is already allocated").
+    # To inspect the DB: docker compose exec db psql -U postgres fatture
     healthcheck:
       # Wait until Postgres accepts connections before starting Django,
       # otherwise the first migrate can fail with "connection refused".
