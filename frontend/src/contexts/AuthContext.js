@@ -20,6 +20,11 @@ export const AuthProvider = ({ children }) => {
     } else {
       setLoading(false);
     }
+    // Run once on mount, to restore a saved login. fetchUserProfile is left
+    // out on purpose: it calls logout -> navigate, and with <BrowserRouter>
+    // navigate gets a new identity on every route change, so listing it
+    // would re-fetch the profile after every navigation.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fetchUserProfile = async () => {
