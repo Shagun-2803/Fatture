@@ -37,6 +37,11 @@ configuration errors. Changes in this fork:
 - 102 pytest-django tests, 96% coverage: real JWT flows, invoice CRUD and validation, and a client/accountant permission matrix.
 - The tests found five more bugs, each fixed test-first: a client could edit or delete their accountant's account; the comments endpoint crashed on create and let clients rewrite accountants' notes; accountants could delete clients' invoices; invoices were accepted without supplier/customer names; the user list paginated unstably.
 
+**Anomaly detection (Task 3)** ([docs/anomaly-detection.md](docs/anomaly-detection.md))
+- `GET /api/invoices/anomalies/`: flags unusual invoice amounts per client and invoice type.
+- Implemented from scratch in `backend/core/anomaly.py` (standard library only): robust z-score (median/MAD) and Tukey's IQR rule, each normalised by its threshold and averaged into one score (≈ 3σ cut-off for normal data). Handles small groups, MAD = 0, IQR = 0 and tightly clustered amounts.
+- Dashboard panel listing flagged invoices with a severity and a plain-language reason.
+
 ## Quick start (Docker)
 
 ```bash
