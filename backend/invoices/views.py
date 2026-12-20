@@ -88,7 +88,15 @@ class InvoiceViewSet(viewsets.ModelViewSet):
             'revenue': revenue_summary
         })
 
-class InvoiceCommentViewSet(viewsets.ModelViewSet):
+class InvoiceCommentViewSet(viewsets.ReadOnlyModelViewSet):
+    """List/read comments on invoices you can see.
+
+    Read-only on purpose. Comments are created through the scoped
+    POST /api/invoices/<id>/add_comment/ and are an append-only record of the
+    client-accountant conversation. As a ModelViewSet, POST here crashed (no
+    invoice field -> IntegrityError) and PATCH/DELETE let a client rewrite or
+    remove the accountant's notes.
+    """
     serializer_class = InvoiceCommentSerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -96,7 +104,4 @@ class InvoiceCommentViewSet(viewsets.ModelViewSet):
         return InvoiceComment.objects.filter(
             Q(invoice__client=self.request.user) |
             Q(invoice__client__in=self.request.user.clients.all())
-        )
-
-    def perform_create(self, serializer):
-        serializer.save(author=self.request.user) 
+        ).order_by('created_at')
