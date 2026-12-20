@@ -46,6 +46,15 @@ class InvoiceUpdateSerializer(serializers.ModelSerializer):
         model = Invoice
         fields = ('status', 'description')
 
+    def validate_status(self, value):
+        # The status records the accountant's work (reviewed / processed), so
+        # only accountants may change it. Re-sending the current value is
+        # allowed because edit forms post the whole object back.
+        user = self.context['request'].user
+        if self.instance is not None and value != self.instance.status and not user.is_accountant:
+            raise serializers.ValidationError('Only accountants can change the status of an invoice.')
+        return value
+
 class InvoiceCommentCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = InvoiceComment
