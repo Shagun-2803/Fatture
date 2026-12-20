@@ -48,18 +48,100 @@ configuration errors. Changes in this fork:
 - Rolling-origin backtest reporting MAE, RMSE and skill against a naive "same as last month" baseline; on the demo data the trend wins by 18% (revenue) and 25% (expenses).
 - Dashboard chart with the forecast, its 95% band and a plain-language backtest summary.
 
-## Quick start (Docker)
+**CI and documentation (Task 5)** ([docs/ci-and-api-docs.md](docs/ci-and-api-docs.md))
+- GitHub Actions on every push and pull request: backend checks, migrations check and tests on a real PostgreSQL 15; frontend lint (zero warnings), Jest tests and production build.
+- OpenAPI 3 schema and Swagger UI (drf-spectacular) at `/api/schema/` and `/api/docs/`, generated without warnings and guarded by a test.
+- Architecture diagram and the run instructions below, tested from a fresh clone.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Browser["Browser"]
+
+    subgraph Frontend["React 18 + MUI (port 3000)"]
+        Pages["Pages: Dashboard, Invoices, Profile"]
+        Panels["ForecastPanel, AnomalyPanel (Chart.js)"]
+        Auth["AuthContext: JWT in localStorage"]
+    end
+
+    subgraph Backend["Django 5.2 + DRF (port 8000)"]
+        JWT["/api/token/ (SimpleJWT)"]
+        Users["users app: accounts, roles, client assignment"]
+        Invoices["invoices app: CRUD, comments, summary"]
+        Analytics["core/anomaly.py, core/forecast.py"]
+        Docs["/api/schema/, /api/docs/ (drf-spectacular)"]
+    end
+
+    DB[("PostgreSQL, or SQLite locally")]
+    Files[("Uploaded files: local disk in dev, S3 in production")]
+
+    Browser --> Frontend
+    Frontend -- "/api, /media (dev proxy)" --> Backend
+    Invoices -- "anomalies/, forecast/" --> Analytics
+    Users --> DB
+    Invoices --> DB
+    Invoices --> Files
+```
+
+Every request carries a JWT. Visibility is enforced in each view's queryset: a client sees
+only their own invoices, an accountant only their assigned clients'. Anything else returns 404,
+and actions on visible rows that the role may not perform return 403. The two analytics
+endpoints reuse that same queryset, so they can never compute over invoices the user cannot see.
+
+## How to run
+
+The demo users are `demo_client`, `demo_client2`, `demo_accountant` and `demo_admin`
+(Django admin). All use the password `Demo-pass-2026`. These accounts exist only in the
+local demo data.
+
+### Option A: Docker
 
 ```bash
-cp .env.example .env        # optional for Docker; required for running without it
 docker compose up --build
 ```
 
-Open http://localhost:3000 and sign in as `demo_client`, `demo_client2` or
-`demo_accountant` (password `Demo-pass-2026`, local demo data only).
-Django admin: http://localhost:8000/admin/ as `demo_admin`.
+This starts PostgreSQL, applies the migrations, creates the demo data and starts both
+servers. Wait for `Compiled successfully!` from the frontend, then open
+http://localhost:3000. Run the backend tests in the container with
+`docker compose exec backend pytest`.
 
-Run the backend tests: `docker compose exec backend pytest` (or locally: `cd backend && python -m pytest`)
+### Option B: without Docker (Python 3.12 and Node 22)
+
+Backend, in one terminal, from the repository root (Windows PowerShell shown; on
+macOS/Linux use `python3.12` and `.venv/bin/python`):
+
+```powershell
+Copy-Item .env.example .env
+py -3.12 -m venv .venv
+.venv\Scripts\python -m pip install -r backend\requirements-dev.txt
+cd backend
+..\.venv\Scripts\python manage.py migrate
+..\.venv\Scripts\python manage.py seed_demo
+..\.venv\Scripts\python manage.py runserver
+```
+
+`seed_demo` should report 4 users and 104 invoices. `.env` uses SQLite and local file
+storage, so nothing else needs installing.
+
+Frontend, in a second terminal:
+
+```powershell
+cd frontend
+npm ci
+npm start
+```
+
+Open http://localhost:3000. The dev server forwards `/api` and `/media` to port 8000.
+
+### Tests, lint and API docs
+
+| What | Command | Expected |
+|---|---|---|
+| Backend tests | `cd backend` then `..\.venv\Scripts\python -m pytest` | `167 passed` |
+| Frontend tests | `cd frontend` then `npx react-scripts test --watchAll=false` | `17 passed` |
+| Frontend lint | `cd frontend` then `npm run lint` | no output |
+| API docs | open http://localhost:8000/api/docs/ | Swagger UI; click **Authorize** and paste an `access` token from `POST /api/token/` |
 
 ---
 
