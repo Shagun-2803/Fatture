@@ -1,7 +1,7 @@
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from django.db.models import Sum, Q
+from django.db.models import Count, Sum, Q
 from django.utils import timezone
 from datetime import timedelta
 from .models import Invoice, InvoiceComment
@@ -32,7 +32,12 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         return InvoiceSerializer
 
     def perform_create(self, serializer):
-        serializer.save(client=self.request.user)
+        # Accountants upload on behalf of a client (validated by the
+        # serializer to be one of theirs); clients always own their uploads.
+        if self.request.user.is_accountant:
+            serializer.save()
+        else:
+            serializer.save(client=self.request.user)
 
     @action(detail=True, methods=['post'])
     def add_comment(self, request, pk=None):

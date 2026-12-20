@@ -2,6 +2,8 @@ from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.contrib.auth import get_user_model
+from django.db.models import Q
+from django.shortcuts import get_object_or_404
 from .serializers import (
     UserSerializer, UserCreateSerializer,
     UserUpdateSerializer, PasswordChangeSerializer
@@ -12,6 +14,13 @@ User = get_user_model()
 class UserViewSet(viewsets.ModelViewSet):
     queryset = User.objects.all()
     permission_classes = [permissions.IsAuthenticated]
+
+    def get_permissions(self):
+        # Registration (POST /api/users/) must be open to anonymous visitors;
+        # every other action still requires a logged-in user.
+        if self.action == 'create':
+            return [permissions.AllowAny()]
+        return super().get_permissions()
 
     def get_serializer_class(self):
         if self.action == 'create':
@@ -55,20 +64,39 @@ class UserViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['post'])
     def assign_client(self, request, pk=None):
-        if not request.user.is_accountant:
+        """Link client <pk> to the accountant given in the body. Staff only.
+
+        Being assigned to a client grants read access to their invoices, so
+        accountants cannot assign clients to themselves. The lookups below
+        deliberately bypass get_queryset(): the old code used get_object(),
+        whose queryset only contained clients that were *already* assigned,
+        so a new client could never be found (always 404).
+        """
+        if not request.user.is_staff:
             return Response(
-                {"detail": "Only accountants can assign clients."},
+                {"detail": "Only administrators can assign clients to accountants."},
                 status=status.HTTP_403_FORBIDDEN
             )
-        
-        client = self.get_object()
+
+        client = get_object_or_404(User, pk=pk)
         if not client.is_client:
             return Response(
-                {"detail": "Can only assign clients to accountants."},
+                {"detail": "Only users with the client role can be assigned."},
                 status=status.HTTP_400_BAD_REQUEST
             )
-        
-        request.user.clients.add(client)
+
+        try:
+            accountant_id = int(request.data.get('accountant'))
+        except (TypeError, ValueError):
+            accountant_id = None
+        accountant = User.objects.filter(pk=accountant_id, role='accountant').first()
+        if accountant is None:
+            return Response(
+                {"accountant": ["Provide the id of a user with the accountant role."]},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        accountant.clients.add(client)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(detail=True, methods=['post'])

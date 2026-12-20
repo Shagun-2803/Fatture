@@ -10,10 +10,6 @@ import {
   Typography,
   Link,
   Alert,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
 } from '@mui/material';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -25,7 +21,6 @@ const Register = () => {
     email: '',
     first_name: '',
     last_name: '',
-    role: 'client',
     phone_number: '',
     company_name: '',
     address: '',
@@ -154,20 +149,6 @@ const Register = () => {
                 value={formData.last_name}
                 onChange={handleChange}
               />
-              <FormControl fullWidth margin="normal">
-                <InputLabel id="role-label">Role</InputLabel>
-                <Select
-                  labelId="role-label"
-                  id="role"
-                  name="role"
-                  value={formData.role}
-                  label="Role"
-                  onChange={handleChange}
-                >
-                  <MenuItem value="client">Client</MenuItem>
-                  <MenuItem value="accountant">Accountant</MenuItem>
-                </Select>
-              </FormControl>
               <TextField
                 margin="normal"
                 fullWidth

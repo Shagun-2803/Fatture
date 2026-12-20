@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from .models import Invoice, InvoiceComment
+from users.models import User
 from users.serializers import UserSerializer
 
 class InvoiceCommentSerializer(serializers.ModelSerializer):
@@ -36,15 +37,47 @@ class InvoiceSerializer(serializers.ModelSerializer):
         return data
 
 class InvoiceCreateSerializer(serializers.ModelSerializer):
+    # Only used when an accountant uploads on behalf of a client. The set of
+    # valid ids is narrowed in __init__ to that accountant's own clients, so an
+    # unassigned client id fails validation like any unknown id would.
+    client = serializers.PrimaryKeyRelatedField(queryset=User.objects.none(), required=False)
+
     class Meta:
         model = Invoice
-        fields = ('invoice_type', 'file', 'amount', 'date', 'description',
+        fields = ('id', 'client', 'invoice_type', 'file', 'amount', 'date', 'description',
                  'supplier_name', 'customer_name')
+        read_only_fields = ('id',)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        request = self.context.get('request')
+        user = getattr(request, 'user', None)
+        if user is not None and user.is_authenticated and user.is_accountant:
+            self.fields['client'].queryset = user.clients.all()
+        else:
+            # A client's invoice is always their own: ignore any `client` sent.
+            self.fields.pop('client')
+
+    def validate(self, attrs):
+        if 'client' in self.fields and not attrs.get('client'):
+            raise serializers.ValidationError(
+                {'client': 'Accountants must choose which of their clients this invoice belongs to.'}
+            )
+        return attrs
 
 class InvoiceUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Invoice
         fields = ('status', 'description')
+
+    def validate_status(self, value):
+        # The status records the accountant's work (reviewed / processed), so
+        # only accountants may change it. Re-sending the current value is
+        # allowed because edit forms post the whole object back.
+        user = self.context['request'].user
+        if self.instance is not None and value != self.instance.status and not user.is_accountant:
+            raise serializers.ValidationError('Only accountants can change the status of an invoice.')
+        return value
 
 class InvoiceCommentCreateSerializer(serializers.ModelSerializer):
     class Meta:
