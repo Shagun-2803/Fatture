@@ -168,3 +168,13 @@ def test_user_can_edit_own_profile_but_not_their_role(auth, client_user):
     client_user.refresh_from_db()
     assert client_user.company_name == 'Alice Ltd'
     assert client_user.role == 'client'
+
+
+# Bug: destroy used the same queryset as reading, so an accountant could
+# delete their client's invoices (and the stored files). Invoices are the
+# client's records; the accountant reviews them but must not delete them.
+def test_accountant_cannot_delete_assigned_clients_invoice(auth, accountant, alice_invoice):
+    response = auth(accountant).delete(f'/api/invoices/{alice_invoice.pk}/')
+
+    assert response.status_code == 403
+    assert Invoice.objects.filter(pk=alice_invoice.pk).exists()
