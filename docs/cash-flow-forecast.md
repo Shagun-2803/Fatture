@@ -81,9 +81,16 @@ expected to repeat, so it shouldn't shape the forecast. Only **strong** anomalie
 are removed. Borderline ones stay in, because removing ordinary invoices would bias the totals down.
 
 ## Results on the demo data
-Revenue grows about **+48 per month** (the seed adds +30 per invoice per month and creates two invoices a month,
-plus noise). Expenses are flat at about +5 per month (the seed draws them from a constant mean).
-The fit recovers both. Next month (December 2026): revenue ≈ 3,923, expenses ≈ 1,869,
+The seed's true trends are known, which makes it possible to check the fit:
+
+| Series | True slope (from `seed_demo`) | Fitted slope | Standard error of the slope |
+|---|---|---|---|
+| Revenue | +60 / month (2 invoices × +30) | **+48.4** | ≈ 7.5 |
+| Expenses | 0 (constant mean of 600 × 3) | **+5.0** | ≈ 8.3 |
+
+Standard error = s / √Σ(t − t̄)² = 152 / √408 for revenue. Both estimates are within
+two standard errors of the truth: with 17 noisy months the slope is only known to about ±15
+per month, which is exactly what the prediction band is accounting for. Next month (December 2026): revenue ≈ 3,923, expenses ≈ 1,869,
 net ≈ +2,054. The trend beats the naive baseline in the backtest by 18% for revenue
 and 25% for expenses.
 
