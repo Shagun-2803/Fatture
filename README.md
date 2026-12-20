@@ -1,8 +1,9 @@
 # Fatture: portfolio fork
 
 > **Based on [blackms/Fatture](https://github.com/blackms/Fatture)** by Alessio Rocchi.
-> The upstream commits are preserved unchanged in this repository's history; everything
-> after commit `d8d94dd` is mine.
+> The upstream commits are preserved unchanged in this repository's history; every
+> commit after `d8d94dd` was added in this fork (developed with AI assistance, credited
+> in the commit trailers).
 >
 > **License note:** the upstream README states the project is MIT-licensed, but the
 > repository ships no LICENSE file. See [docs/license-note.md](docs/license-note.md).
