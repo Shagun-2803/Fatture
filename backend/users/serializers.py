@@ -14,11 +14,22 @@ class UserSerializer(serializers.ModelSerializer):
 class UserCreateSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, required=True, validators=[validate_password])
     password2 = serializers.CharField(write_only=True, required=True)
+    # Public sign-up always creates a client. The accountant role gives access
+    # to other people's invoices, so only an administrator can grant it.
+    role = serializers.ChoiceField(choices=User.ROLE_CHOICES, default='client')
 
     class Meta:
         model = User
         fields = ('username', 'password', 'password2', 'email', 'first_name', 
                  'last_name', 'role', 'phone_number', 'company_name', 'address', 'tax_id')
+
+    def validate_role(self, value):
+        if value != 'client':
+            raise serializers.ValidationError(
+                'Only client accounts can be created by sign-up. '
+                'Accountant accounts are created by an administrator.'
+            )
+        return value
 
     def validate(self, attrs):
         if attrs['password'] != attrs['password2']:
