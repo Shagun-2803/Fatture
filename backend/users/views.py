@@ -4,6 +4,8 @@ from rest_framework.response import Response
 from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
+
+from .permissions import IsSelfOrStaffForChanges
 from .serializers import (
     UserSerializer, UserCreateSerializer,
     UserUpdateSerializer, PasswordChangeSerializer
@@ -13,7 +15,7 @@ User = get_user_model()
 
 class UserViewSet(viewsets.ModelViewSet):
     queryset = User.objects.all()
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsSelfOrStaffForChanges]
 
     def get_permissions(self):
         # Registration (POST /api/users/) must be open to anonymous visitors;
