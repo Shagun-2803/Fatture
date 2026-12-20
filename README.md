@@ -42,6 +42,12 @@ configuration errors. Changes in this fork:
 - Implemented from scratch in `backend/core/anomaly.py` (standard library only): robust z-score (median/MAD) and Tukey's IQR rule, each normalised by its threshold and averaged into one score (≈ 3σ cut-off for normal data). Handles small groups, MAD = 0, IQR = 0 and tightly clustered amounts.
 - Dashboard panel listing flagged invoices with a severity and a plain-language reason.
 
+**Cash-flow forecast (Task 4)** ([docs/cash-flow-forecast.md](docs/cash-flow-forecast.md))
+- `GET /api/invoices/forecast/`: monthly revenue, expenses and net cash flow for the next 1–12 months (default 3) per client.
+- Least-squares linear trend written from the closed-form formulas with numpy (`backend/core/forecast.py`), approximate 95% prediction intervals, and one-off invoices (strong Task 3 anomalies) left out of the fit.
+- Rolling-origin backtest reporting MAE, RMSE and skill against a naive "same as last month" baseline; on the demo data the trend wins by 18% (revenue) and 25% (expenses).
+- Dashboard chart with the forecast, its 95% band and a plain-language backtest summary.
+
 ## Quick start (Docker)
 
 ```bash
