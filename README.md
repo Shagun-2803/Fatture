@@ -32,7 +32,10 @@ configuration errors. Changes in this fork:
 - Uploads go to local disk when `DEBUG=True` or `USE_LOCAL_STORAGE=true`; S3 only in production, which fails fast if AWS is not configured.
 - `docker compose up --build` applies migrations and seeds demo data; Postgres healthcheck.
 - `seed_demo` management command: demo admin, accountant, two clients and ~100 invoices.
-- pytest-django test suite for all of the above.
+
+**Tests (Task 2)** ([docs/testing.md](docs/testing.md))
+- 102 pytest-django tests, 96% coverage: real JWT flows, invoice CRUD and validation, and a client/accountant permission matrix.
+- The tests found five more bugs, each fixed test-first: a client could edit or delete their accountant's account; the comments endpoint crashed on create and let clients rewrite accountants' notes; accountants could delete clients' invoices; invoices were accepted without supplier/customer names; the user list paginated unstably.
 
 ## Quick start (Docker)
 
@@ -45,7 +48,7 @@ Open http://localhost:3000 and sign in as `demo_client`, `demo_client2` or
 `demo_accountant` (password `Demo-pass-2026`, local demo data only).
 Django admin: http://localhost:8000/admin/ as `demo_admin`.
 
-Run the backend tests: `docker compose exec backend pytest`
+Run the backend tests: `docker compose exec backend pytest` (or locally: `cd backend && python -m pytest`)
 
 ---
 
