@@ -30,11 +30,22 @@ class InvoiceSerializer(serializers.ModelSerializer):
         return None
 
     def validate(self, data):
-        if data.get('invoice_type') == 'expense' and not data.get('supplier_name'):
-            raise serializers.ValidationError({"supplier_name": "Supplier name is required for expense invoices."})
-        if data.get('invoice_type') == 'revenue' and not data.get('customer_name'):
-            raise serializers.ValidationError({"customer_name": "Customer name is required for revenue invoices."})
+        validate_counterparty(data)
         return data
+
+
+def validate_counterparty(data):
+    """An expense needs a supplier, a revenue invoice needs a customer.
+
+    Shared by both serializers. It used to live only in
+    InvoiceSerializer.validate, but creation goes through
+    InvoiceCreateSerializer, so the rule never actually ran.
+    """
+    if data.get('invoice_type') == 'expense' and not data.get('supplier_name'):
+        raise serializers.ValidationError({"supplier_name": "Supplier name is required for expense invoices."})
+    if data.get('invoice_type') == 'revenue' and not data.get('customer_name'):
+        raise serializers.ValidationError({"customer_name": "Customer name is required for revenue invoices."})
+
 
 class InvoiceCreateSerializer(serializers.ModelSerializer):
     # Only used when an accountant uploads on behalf of a client. The set of
@@ -63,6 +74,7 @@ class InvoiceCreateSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {'client': 'Accountants must choose which of their clients this invoice belongs to.'}
             )
+        validate_counterparty(attrs)
         return attrs
 
 class InvoiceUpdateSerializer(serializers.ModelSerializer):
