@@ -22,7 +22,7 @@ services:
     ports:
       - "8000:8000"
     environment:
-      - DEBUG=1
+      - DEBUG=True
       - DATABASE_URL=postgres://postgres:postgres@db:5432/fatture
       - SECRET_KEY=your-secret-key
       - AWS_ACCESS_KEY_ID=your-aws-key
