@@ -58,6 +58,29 @@ def test_create_rejects_malformed_fields(auth, client_user, field, value):
     assert field in response.data
 
 
+# Bug: these rules were written in InvoiceSerializer.validate, but creation
+# uses InvoiceCreateSerializer, so they never ran and nameless invoices
+# were accepted.
+def test_expense_requires_a_supplier_name(auth, client_user):
+    data = expense()
+    del data['supplier_name']
+
+    response = auth(client_user).post('/api/invoices/', data, format='multipart')
+
+    assert response.status_code == 400
+    assert 'supplier_name' in response.data
+
+
+def test_revenue_requires_a_customer_name(auth, client_user):
+    data = expense(invoice_type='revenue')
+    del data['supplier_name']
+
+    response = auth(client_user).post('/api/invoices/', data, format='multipart')
+
+    assert response.status_code == 400
+    assert 'customer_name' in response.data
+
+
 # --- read ------------------------------------------------------------------
 
 def test_list_returns_own_invoices_newest_first(auth, client_user, make_invoice):
