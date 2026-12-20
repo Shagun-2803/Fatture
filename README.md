@@ -51,7 +51,7 @@ configuration errors. Changes in this fork:
 **CI and documentation (Task 5)** ([docs/ci-and-api-docs.md](docs/ci-and-api-docs.md))
 - GitHub Actions on every push and pull request: backend checks, migrations check and tests on a real PostgreSQL 15; frontend lint (zero warnings), Jest tests and production build.
 - OpenAPI 3 schema and Swagger UI (drf-spectacular) at `/api/schema/` and `/api/docs/`, generated without warnings and guarded by a test.
-- Architecture diagram and the run instructions below, tested from a fresh clone.
+- Architecture diagram and the run instructions below, tested by following them from a fresh clone (which led to two fixes: SQLite by default in `.env.example`, and the correct "ready" line).
 
 ## Architecture
 
