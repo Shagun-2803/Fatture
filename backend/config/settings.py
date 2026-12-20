@@ -5,6 +5,8 @@ from datetime import timedelta
 import dj_database_url
 from dotenv import load_dotenv
 
+from .storage import choose_file_storage
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -176,12 +178,16 @@ AWS_S3_OBJECT_PARAMETERS = {
     'CacheControl': 'max-age=86400',
 }
 
-# File storage. Django 5.1 removed DEFAULT_FILE_STORAGE in favour of STORAGES.
+# File storage (see config/storage.py for the rule and why).
+# Django 5.1 removed DEFAULT_FILE_STORAGE in favour of STORAGES.
+USE_LOCAL_STORAGE = env_bool('USE_LOCAL_STORAGE', default=False)
 STORAGES = {
-    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'default': {
+        'BACKEND': choose_file_storage(
+            debug=DEBUG,
+            use_local_storage=USE_LOCAL_STORAGE,
+            aws_configured=bool(AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY and AWS_STORAGE_BUCKET_NAME),
+        ),
+    },
     'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
 }
-
-# Use S3 for file storage if AWS credentials are provided
-if AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY and AWS_STORAGE_BUCKET_NAME:
-    STORAGES['default'] = {'BACKEND': 'storages.backends.s3boto3.S3Boto3Storage'} 
