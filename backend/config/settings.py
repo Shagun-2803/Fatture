@@ -161,8 +161,9 @@ REST_FRAMEWORK = {
 SPECTACULAR_SETTINGS = {
     'TITLE': 'Fatture API',
     'DESCRIPTION': (
-        'Client-accountant invoice manager. Authenticate with POST /api/token/, '
-        'then send "Authorization: Bearer <access token>".'
+        'Client-accountant invoice manager. Get a token with `POST /api/token/`, '
+        'then click **Authorize** and paste the `access` value '
+        '(it is sent as `Authorization: Bearer <access>`).'
     ),
     'VERSION': '1.0.0',
     'SERVE_INCLUDE_SCHEMA': False,
