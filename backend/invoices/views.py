@@ -32,7 +32,12 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         return InvoiceSerializer
 
     def perform_create(self, serializer):
-        serializer.save(client=self.request.user)
+        # Accountants upload on behalf of a client (validated by the
+        # serializer to be one of theirs); clients always own their uploads.
+        if self.request.user.is_accountant:
+            serializer.save()
+        else:
+            serializer.save(client=self.request.user)
 
     @action(detail=True, methods=['post'])
     def add_comment(self, request, pk=None):
