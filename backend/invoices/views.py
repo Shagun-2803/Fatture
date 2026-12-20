@@ -1,5 +1,10 @@
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import (
+    OpenApiParameter, OpenApiResponse, extend_schema, extend_schema_view, inline_serializer,
+)
+from rest_framework import serializers
 from rest_framework.response import Response
 from django.db.models import Count, Sum, Q
 from django.utils import timezone
@@ -16,11 +21,31 @@ from .serializers import (
     InvoiceCommentCreateSerializer
 )
 
+CLIENT_PARAM = OpenApiParameter(
+    'client', int, description='Only this client (must be one you can see).')
+BAD_PARAM = OpenApiResponse(description='Invalid query parameter; the body names the field.')
+ID_PARAM = OpenApiParameter('id', int, OpenApiParameter.PATH)
+
+_period_totals = inline_serializer('PeriodTotals', {
+    'total': serializers.DecimalField(max_digits=12, decimal_places=2, allow_null=True),
+    'count': serializers.IntegerField(),
+})
+
+
+@extend_schema_view(
+    retrieve=extend_schema(parameters=[ID_PARAM]),
+    update=extend_schema(parameters=[ID_PARAM]),
+    partial_update=extend_schema(parameters=[ID_PARAM]),
+    destroy=extend_schema(parameters=[ID_PARAM], description=(
+        'Only the client who owns the invoice may delete it (accountants get 403).')),
+)
 class InvoiceViewSet(viewsets.ModelViewSet):
     serializer_class = InvoiceSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
+        if getattr(self, 'swagger_fake_view', False):   # schema generation, no real user
+            return Invoice.objects.none()
         user = self.request.user
         if user.is_accountant:
             # Accountants can see invoices of their clients
@@ -54,6 +79,8 @@ class InvoiceViewSet(viewsets.ModelViewSet):
             )
         return super().destroy(request, *args, **kwargs)
 
+    @extend_schema(parameters=[ID_PARAM], request=InvoiceCommentCreateSerializer,
+                   responses={201: InvoiceCommentCreateSerializer, 400: BAD_PARAM, 404: None})
     @action(detail=True, methods=['post'])
     def add_comment(self, request, pk=None):
         invoice = self.get_object()
@@ -63,6 +90,18 @@ class InvoiceViewSet(viewsets.ModelViewSet):
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+    @extend_schema(
+        summary='Unusual invoice amounts (robust z-score + IQR)',
+        description=(
+            'Scores every invoice against the other invoices of the same client and type. '
+            'Groups with fewer than 8 invoices are reported as insufficient_data. '
+            'Maths and response fields: docs/anomaly-detection.md.'),
+        parameters=[CLIENT_PARAM, OpenApiParameter('type', str, enum=['expense', 'revenue'])],
+        responses={200: OpenApiResponse(OpenApiTypes.OBJECT, description=(
+            '{method: {thresholds}, groups: [{client, invoice_type, status, n, median, ...}], '
+            'anomalies: [{invoice_id, amount, score, robust_z, iqr_distance, direction, flagged_by, ...}] '
+            '(highest score first)}')), 400: BAD_PARAM},
+    )
     @action(detail=False, methods=['get'])
     def anomalies(self, request):
         """GET /api/invoices/anomalies/ - unusual invoice amounts per client.
@@ -96,6 +135,24 @@ class InvoiceViewSet(viewsets.ModelViewSet):
             **find_anomalies(invoices),
         })
 
+    @extend_schema(
+        summary='Monthly revenue / expense forecast with backtest',
+        description=(
+            'Least-squares trend on complete monthly totals, ~95% prediction interval, '
+            'naive baseline and rolling-origin backtest (MAE/RMSE/skill). '
+            'Maths and response fields: docs/cash-flow-forecast.md.'),
+        parameters=[
+            CLIENT_PARAM,
+            OpenApiParameter('months', int, description='Forecast horizon, 1-12 (default 3).'),
+            OpenApiParameter('exclude_outliers', bool, description=(
+                'Leave strong anomalies (score >= 2) out of the fit (default true).')),
+        ],
+        responses={200: OpenApiResponse(OpenApiTypes.OBJECT, description=(
+            '{as_of, horizon_months, exclude_outliers, method, clients: [{client, client_name, '
+            'last_complete_month, series: {revenue|expense: {status, history, forecast: '
+            '[{month, value, lower, upper}], naive_forecast, slope_per_month, backtest}}, '
+            'net_forecast, excluded_outliers}]}')), 400: BAD_PARAM},
+    )
     @action(detail=False, methods=['get'])
     def forecast(self, request):
         """GET /api/invoices/forecast/ - next months' revenue and expenses.
@@ -134,6 +191,17 @@ class InvoiceViewSet(viewsets.ModelViewSet):
             'clients': build_forecasts(invoices, today, horizon=int(months), exclude_outliers=exclude == 'true'),
         })
 
+    @extend_schema(
+        summary='Expense and revenue totals for a period (default: last 30 days)',
+        parameters=[OpenApiParameter('start_date', OpenApiTypes.DATE),
+                    OpenApiParameter('end_date', OpenApiTypes.DATE)],
+        responses=inline_serializer('InvoiceSummary', {
+            'period': inline_serializer('SummaryPeriod', {
+                'start_date': serializers.DateField(), 'end_date': serializers.DateField()}),
+            'expenses': _period_totals,
+            'revenue': _period_totals,
+        }),
+    )
     @action(detail=False, methods=['get'])
     def summary(self, request):
         user = request.user
@@ -174,6 +242,7 @@ class InvoiceViewSet(viewsets.ModelViewSet):
             'revenue': revenue_summary
         })
 
+@extend_schema_view(retrieve=extend_schema(parameters=[ID_PARAM]))
 class InvoiceCommentViewSet(viewsets.ReadOnlyModelViewSet):
     """List/read comments on invoices you can see.
 
@@ -187,6 +256,8 @@ class InvoiceCommentViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
+        if getattr(self, 'swagger_fake_view', False):
+            return InvoiceComment.objects.none()
         return InvoiceComment.objects.filter(
             Q(invoice__client=self.request.user) |
             Q(invoice__client__in=self.request.user.clients.all())

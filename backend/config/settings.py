@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     'django_filters',
     'storages',
     'django_cleanup.apps.CleanupConfig',
+    'drf_spectacular',
     
     # Local apps
     'users',
@@ -151,6 +152,22 @@ REST_FRAMEWORK = {
     ),
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 10,
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+}
+
+# OpenAPI 3 schema at /api/schema/, Swagger UI at /api/docs/.
+# Both are public: they describe the API, they don't expose data.
+# Every endpoint they list still needs a JWT (use "Authorize" in Swagger UI).
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'Fatture API',
+    'DESCRIPTION': (
+        'Client-accountant invoice manager. Authenticate with POST /api/token/, '
+        'then send "Authorization: Bearer <access token>".'
+    ),
+    'VERSION': '1.0.0',
+    'SERVE_INCLUDE_SCHEMA': False,
+    'SERVE_PERMISSIONS': ['rest_framework.permissions.AllowAny'],
+    'COMPONENT_SPLIT_REQUEST': True,
 }
 
 # JWT settings

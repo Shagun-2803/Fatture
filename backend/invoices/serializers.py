@@ -23,7 +23,7 @@ class InvoiceSerializer(serializers.ModelSerializer):
                  'created_at', 'updated_at', 'comments')
         read_only_fields = ('id', 'client', 'created_at', 'updated_at')
 
-    def get_file_url(self, obj):
+    def get_file_url(self, obj) -> str | None:
         request = self.context.get('request')
         if obj.file and hasattr(obj.file, 'url'):
             return request.build_absolute_uri(obj.file.url)
