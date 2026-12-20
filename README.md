@@ -1,3 +1,55 @@
+# Fatture: portfolio fork
+
+> **Based on [blackms/Fatture](https://github.com/blackms/Fatture)** by Alessio Rocchi.
+> The upstream commits are preserved unchanged in this repository's history; everything
+> after commit `d8d94dd` is mine.
+>
+> **License note:** the upstream README states the project is MIT-licensed, but the
+> repository ships no LICENSE file. See [docs/license-note.md](docs/license-note.md).
+
+## What I added
+
+The upstream code was an **incomplete scaffold that could not run**: it had no
+`manage.py`, migrations, or frontend `package.json`, and several import, routing and
+configuration errors. Changes in this fork:
+
+**Making it run (Phase 0)** ([docs/phase0-boot.md](docs/phase0-boot.md))
+- Added the missing Django entry points, app configs, admin and initial migrations.
+- Upgraded to Django 5.2 LTS on Python 3.12 and moved `requirements.txt` to where the Dockerfile expects it.
+- Added the missing React files (`package.json`, `index.html`, `index.js`, a dev proxy, the empty Profile page).
+- Fixed `NameError` crashes (missing `Q`/`Count` imports), doubled API prefixes (`/api/users/users/`), React render crashes, and the `DEBUG`/`DATABASE_URL` mismatch between docker-compose and settings.
+
+**Security and permission fixes, each with a test written first** ([docs/auth-permission-fixes.md](docs/auth-permission-fixes.md))
+- Sign-up no longer requires being logged in.
+- Sign-up can no longer create accountant accounts.
+- Client-to-accountant assignment works and is restricted to administrators.
+- Clients can no longer mark their own invoices as reviewed/processed.
+- Invoices uploaded by an accountant are stored under the chosen (assigned) client.
+- The frontend actually uploads the invoice file (multipart form data).
+
+**Run locally without AWS (Task 1)** ([docs/local-storage-and-seed.md](docs/local-storage-and-seed.md))
+- Uploads go to local disk when `DEBUG=True` or `USE_LOCAL_STORAGE=true`; S3 only in production, which fails fast if AWS is not configured.
+- `docker compose up --build` applies migrations and seeds demo data; Postgres healthcheck.
+- `seed_demo` management command: demo admin, accountant, two clients and ~100 invoices.
+- pytest-django test suite for all of the above.
+
+## Quick start (Docker)
+
+```bash
+cp .env.example .env        # optional for Docker; required for running without it
+docker compose up --build
+```
+
+Open http://localhost:3000 and sign in as `demo_client`, `demo_client2` or
+`demo_accountant` (password `Demo-pass-2026`, local demo data only).
+Django admin: http://localhost:8000/admin/ as `demo_admin`.
+
+Run the backend tests: `docker compose exec backend pytest`
+
+---
+
+*The original upstream README follows unchanged.*
+
 # 📊 Client-Accountant Invoice Management System
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
