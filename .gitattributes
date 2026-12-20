@@ -1,0 +1,6 @@
+# Keep LF in the working tree too: the backend folder is bind-mounted into a
+# Linux container, and shell scripts with CRLF endings fail there.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.pdf binary

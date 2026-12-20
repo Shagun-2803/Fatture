@@ -55,3 +55,10 @@ staticfiles/
 /.pnp
 .pnp.js
 coverage/ 
+# Added: local tooling
+.venv/
+.pytest_cache/
+.coverage
+htmlcov/
+frontend/build/
+backend/media/
