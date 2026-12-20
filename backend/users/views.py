@@ -14,6 +14,13 @@ class UserViewSet(viewsets.ModelViewSet):
     queryset = User.objects.all()
     permission_classes = [permissions.IsAuthenticated]
 
+    def get_permissions(self):
+        # Registration (POST /api/users/) must be open to anonymous visitors;
+        # every other action still requires a logged-in user.
+        if self.action == 'create':
+            return [permissions.AllowAny()]
+        return super().get_permissions()
+
     def get_serializer_class(self):
         if self.action == 'create':
             return UserCreateSerializer
