@@ -48,3 +48,11 @@ def test_target_must_be_an_accountant(auth, staff, client_user, other_client):
     response = auth(staff).post(url(other_client), {'accountant': client_user.pk}, format='json')
 
     assert response.status_code == 400
+
+
+@pytest.mark.parametrize('bad_value', [None, 'abc', 999999])
+def test_missing_or_invalid_accountant_id_is_a_400(auth, staff, other_client, bad_value):
+    body = {} if bad_value is None else {'accountant': bad_value}
+    response = auth(staff).post(url(other_client), body, format='json')
+
+    assert response.status_code == 400
