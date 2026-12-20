@@ -53,7 +53,8 @@ behaviour (fails), then fixed it. That way the failing test really shows the old
 behaviour was wrong.
 
 ## Known gaps (not fixed here)
-- Accountants can still delete their clients' invoices.
+- ~~Accountants can still delete their clients' invoices.~~ Fixed in Task 2, see
+  [testing.md](testing.md), along with three more permission bugs the tests found.
 - Files under `/media/` are served without authentication in development
   (anyone with the URL can download). In production S3 uses private ACLs, but the
   serializer returns a plain URL, not a signed one.

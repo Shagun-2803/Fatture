@@ -39,6 +39,16 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         else:
             serializer.save(client=self.request.user)
 
+    def destroy(self, request, *args, **kwargs):
+        # get_object() first, so an invoice you cannot see is still a 404.
+        invoice = self.get_object()
+        if invoice.client_id != request.user.pk:
+            return Response(
+                {"detail": "Only the client who owns an invoice can delete it."},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        return super().destroy(request, *args, **kwargs)
+
     @action(detail=True, methods=['post'])
     def add_comment(self, request, pk=None):
         invoice = self.get_object()
@@ -88,7 +98,15 @@ class InvoiceViewSet(viewsets.ModelViewSet):
             'revenue': revenue_summary
         })
 
-class InvoiceCommentViewSet(viewsets.ModelViewSet):
+class InvoiceCommentViewSet(viewsets.ReadOnlyModelViewSet):
+    """List/read comments on invoices you can see.
+
+    Read-only on purpose. Comments are created through the scoped
+    POST /api/invoices/<id>/add_comment/ and are an append-only record of the
+    client-accountant conversation. As a ModelViewSet, POST here crashed (no
+    invoice field -> IntegrityError) and PATCH/DELETE let a client rewrite or
+    remove the accountant's notes.
+    """
     serializer_class = InvoiceCommentSerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -96,7 +114,4 @@ class InvoiceCommentViewSet(viewsets.ModelViewSet):
         return InvoiceComment.objects.filter(
             Q(invoice__client=self.request.user) |
             Q(invoice__client__in=self.request.user.clients.all())
-        )
-
-    def perform_create(self, serializer):
-        serializer.save(author=self.request.user) 
+        ).order_by('created_at')

@@ -341,12 +341,15 @@ const Invoices = () => {
                   >
                     <EditIcon />
                   </IconButton>
-                  <IconButton
-                    size="small"
-                    onClick={() => handleDeleteInvoice(invoice.id)}
-                  >
-                    <DeleteIcon />
-                  </IconButton>
+                  {/* Only the owning client may delete (the API returns 403 otherwise). */}
+                  {!isAccountant && (
+                    <IconButton
+                      size="small"
+                      onClick={() => handleDeleteInvoice(invoice.id)}
+                    >
+                      <DeleteIcon />
+                    </IconButton>
+                  )}
                 </TableCell>
               </TableRow>
             ))}
