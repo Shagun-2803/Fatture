@@ -35,12 +35,12 @@ class UserViewSet(viewsets.ModelViewSet):
             # Accountants can see their own profile and their clients
             return User.objects.filter(
                 Q(id=user.id) | Q(id__in=user.clients.all())
-            )
+            ).order_by('id')  # stable order so pagination never repeats/skips rows
         else:
             # Clients can only see their own profile and their accountants
             return User.objects.filter(
                 Q(id=user.id) | Q(id__in=user.accountants.all())
-            )
+            ).order_by('id')  # stable order so pagination never repeats/skips rows
 
     @action(detail=False, methods=['get'])
     def me(self, request):
