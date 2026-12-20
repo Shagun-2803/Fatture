@@ -39,6 +39,16 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         else:
             serializer.save(client=self.request.user)
 
+    def destroy(self, request, *args, **kwargs):
+        # get_object() first, so an invoice you cannot see is still a 404.
+        invoice = self.get_object()
+        if invoice.client_id != request.user.pk:
+            return Response(
+                {"detail": "Only the client who owns an invoice can delete it."},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        return super().destroy(request, *args, **kwargs)
+
     @action(detail=True, methods=['post'])
     def add_comment(self, request, pk=None):
         invoice = self.get_object()
