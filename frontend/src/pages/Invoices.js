@@ -38,6 +38,7 @@ import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
+import { buildInvoicePayload } from '../utils/invoiceForm';
 
 const InvoiceDialog = ({ open, onClose, onSubmit, initialData }) => {
   const [formData, setFormData] = useState({
@@ -204,7 +205,7 @@ const Invoices = () => {
       if (selectedInvoice) {
         await axios.put(`/api/invoices/${selectedInvoice.id}/`, formData);
       } else {
-        await axios.post('/api/invoices/', formData);
+        await axios.post('/api/invoices/', buildInvoicePayload(formData));
       }
       setDialogOpen(false);
       fetchInvoices();
